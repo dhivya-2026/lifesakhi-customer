@@ -1,13 +1,29 @@
 @import "tailwindcss";
 
 :root {
-  --brand-primary: #047857;
-  --brand-dark: #064e3b;
-  --brand-accent: #c2410c;
-  --brand-bg: #faf9f6;
+  --ls-bg: #FAF7F2;
+  --ls-ink: #1F2B28;
+  --ls-primary: #1F4E46;
+  --ls-primary-soft: #E8F1EE;
+  --ls-sand: #EDE0D4;
+  --ls-terracotta: #C46A4E;
+  --ls-plum: #5B3758;
+  --ls-gold: #D4A853;
 }
 
 body {
-  background-color: var(--brand-bg);
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background-color: var(--ls-bg);
+  color: var(--ls-ink);
+  font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+}
+
+.font-display {
+  font-family: "Fraunces", Georgia, serif;
+}
+
+.card-soft {
+  background: #ffffff;
+  border: 1px solid #E8E2D9;
+  border-radius: 1.25rem;
+  box-shadow: 0 2px 12px rgba(31, 43, 40, 0.04);
 }

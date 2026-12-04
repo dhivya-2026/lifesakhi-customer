@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { LogIn, Mail, Lock, ArrowLeft, Loader2 } from "lucide-react";
+import { LogIn, Mail, Lock, ArrowLeft, Loader2, ShieldCheck } from "lucide-react";
 import { supabase, APP_CONFIG } from "../lib/supabase";
 
 export function LoginPage() {
@@ -50,44 +50,52 @@ export function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4">
-      <div className="w-full max-w-md bg-white rounded-2xl border border-stone-200 shadow-sm p-8 space-y-6">
-        <a href={APP_CONFIG.websiteUrl} className="inline-flex items-center gap-1.5 text-xs text-stone-500 hover:text-stone-800">
+    <div className="min-h-screen bg-[#FAF7F2] flex items-center justify-center p-4">
+      <div className="w-full max-w-md card-soft p-8 space-y-6">
+        <a href={APP_CONFIG.websiteUrl} className="inline-flex items-center gap-1.5 text-xs text-[#5B6864] hover:text-[#1F4E46]">
           <ArrowLeft className="size-3.5" /> Back to LifeSakhi Website
         </a>
 
-        <div className="space-y-1">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">LifeSakhi Customer Portal</span>
-          <h1 className="text-2xl font-bold text-slate-900">Sign In to Continue</h1>
-          <p className="text-xs text-slate-500">Manage bookings, family care recipients, payments, and support.</p>
+        <div className="flex items-center gap-3">
+          <div className="size-11 rounded-full bg-[#1F4E46] text-[#FAF7F2] grid place-items-center font-display font-bold text-xl">L</div>
+          <div>
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[#1F4E46]">LifeSakhi Customer Portal</span>
+            <h1 className="font-display text-2xl font-semibold text-[#1F2B28]">Sign In to Continue</h1>
+          </div>
         </div>
 
+        <p className="text-xs text-[#5B6864]">Manage family bookings, care recipients, quotations, and 24/7 support.</p>
+
         {error && <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700">{error}</div>}
-        {message && <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">{message}</div>}
+        {message && <div className="p-3 rounded-xl bg-[#E8F1EE] border border-[#1F4E46]/20 text-xs text-[#1F4E46]">{message}</div>}
 
         <form onSubmit={handleLogin} className="space-y-4">
           <div className="space-y-1">
-            <label className="text-xs font-medium text-slate-700 flex items-center gap-1.5"><Mail className="size-3.5" /> Email</label>
-            <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="w-full h-11 rounded-xl border border-stone-300 px-3 text-sm" placeholder="you@example.com" />
+            <label className="text-xs font-medium text-[#1F2B28] flex items-center gap-1.5"><Mail className="size-3.5 text-[#1F4E46]" /> Email</label>
+            <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="w-full h-11 rounded-xl border border-[#D8CFC4] px-3.5 text-sm" placeholder="you@example.com" />
           </div>
           <div className="space-y-1">
-            <label className="text-xs font-medium text-slate-700 flex items-center gap-1.5"><Lock className="size-3.5" /> Password</label>
-            <input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} className="w-full h-11 rounded-xl border border-stone-300 px-3 text-sm" placeholder="••••••••" />
+            <label className="text-xs font-medium text-[#1F2B28] flex items-center gap-1.5"><Lock className="size-3.5 text-[#1F4E46]" /> Password</label>
+            <input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} className="w-full h-11 rounded-xl border border-[#D8CFC4] px-3.5 text-sm" placeholder="••••••••" />
           </div>
-          <button type="submit" disabled={loading} className="w-full h-11 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-sm flex items-center justify-center gap-2">
+          <button type="submit" disabled={loading} className="w-full h-11 rounded-full bg-[#1F4E46] hover:bg-[#173d36] text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors">
             {loading ? <Loader2 className="size-4 animate-spin" /> : <LogIn className="size-4" />}
             Sign In
           </button>
         </form>
 
-        <div className="flex items-center justify-between text-xs pt-2 border-t border-stone-200">
-          <button type="button" onClick={handlePasswordReset} className="text-emerald-700 hover:underline font-medium">
+        <div className="flex items-center justify-between text-xs pt-3 border-t border-[#EDE0D4]">
+          <button type="button" onClick={handlePasswordReset} className="text-[#1F4E46] hover:underline font-medium">
             Forgot password?
           </button>
-          <Link to={`/register?next=${encodeURIComponent(nextPath)}`} className="text-amber-700 hover:underline font-semibold">
-            Create Customer Account &rarr;
+          <Link to={`/register?next=${encodeURIComponent(nextPath)}`} className="text-[#C46A4E] hover:underline font-semibold">
+            Create Account &rarr;
           </Link>
         </div>
+
+        <p className="text-[11px] text-center text-[#6B7773] flex items-center justify-center gap-1">
+          <ShieldCheck className="size-3.5 text-[#1F4E46]" /> Protected by LifeSakhi Central Identity
+        </p>
       </div>
     </div>
   );
