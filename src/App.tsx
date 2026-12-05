@@ -3,6 +3,7 @@ import { AuthProvider } from "./context/AuthContext";
 import { LoginPage } from "./pages/LoginPage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { AuthCallbackPage } from "./pages/AuthCallbackPage";
+import { AuthHandoffPage } from "./pages/AuthHandoffPage";
 import { BookingPage } from "./pages/BookingPage";
 import { DashboardPage } from "./pages/DashboardPage";
 
@@ -14,6 +15,7 @@ export function App() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/auth/callback" element={<AuthCallbackPage />} />
+          <Route path="/auth/handoff" element={<AuthHandoffPage />} />
           <Route path="/booking" element={<BookingPage />} />
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="*" element={<Navigate to="/dashboard" replace />} />

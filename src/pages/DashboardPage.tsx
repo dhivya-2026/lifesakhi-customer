@@ -146,7 +146,7 @@ export function DashboardPage() {
             <Phone className="size-3" /> 24/7 Care Desk: +91 88254 93949
           </a>
           <a href={APP_CONFIG.websiteUrl} className="inline-flex items-center gap-1 text-emerald-200 hover:text-white">
-            Main Website <ExternalLink className="size-3" />
+            Visit LifeSakhi <ExternalLink className="size-3" />
           </a>
         </div>
       </div>
@@ -160,10 +160,9 @@ export function DashboardPage() {
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="font-display text-xl font-semibold tracking-tight text-[#1F2B28]">LifeSakhi</span>
-                <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#E8F1EE] text-[#1F4E46]">
-                  Family Portal
-                </span>
+                <a href={APP_CONFIG.websiteUrl} className="font-display text-xl font-semibold tracking-tight text-[#1F2B28] hover:text-[#1F4E46]">
+                  LifeSakhi <span className="text-[#5B6864] font-normal">|</span> <span className="text-[#1F4E46]">Customer</span>
+                </a>
               </div>
               <p className="text-[11px] text-[#5B6864]">Compassionate Care &amp; Family Wellbeing</p>
             </div>
