@@ -85,11 +85,13 @@ export function DashboardPage() {
 
   async function handleCancelBooking(bookingId: string) {
     if (!supabase) return;
-    const { error } = await supabase
-      .from("bookings")
-      .update({ booking_status: "cancelled", cancellation_reason: "Cancelled by customer", updated_at: new Date().toISOString() })
-      .eq("booking_id", bookingId);
-    if (!error) {
+    const { error } = await supabase.rpc("cancel_customer_booking", {
+      p_booking_id: bookingId,
+      p_reason: "Cancelled by customer",
+    });
+    if (error) {
+      setFeedbackMsg(`Error: ${error.message}`);
+    } else {
       setFeedbackMsg(`Booking ${bookingId} cancelled.`);
       await refreshData();
     }
