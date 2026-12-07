@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { UserPlus, Loader2 } from "lucide-react";
 import { supabase } from "../lib/supabase";
+import { PasswordInput } from "../components/PasswordInput";
 
 export function RegisterPage() {
   const [params] = useSearchParams();
@@ -65,7 +66,7 @@ export function RegisterPage() {
           <input required value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Mobile / WhatsApp *" className="w-full h-11 rounded-xl border border-stone-300 px-3 text-sm" />
           <input required value={city} onChange={(e) => setCity(e.target.value)} placeholder="City *" className="w-full h-11 rounded-xl border border-stone-300 px-3 text-sm" />
           <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email Address *" className="w-full h-11 rounded-xl border border-stone-300 px-3 text-sm" />
-          <input type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password (min 8 chars) *" className="w-full h-11 rounded-xl border border-stone-300 px-3 text-sm" />
+          <PasswordInput required minLength={8} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password (min 8 chars) *" />
 
           <button type="submit" disabled={loading} className="w-full h-11 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-sm flex items-center justify-center gap-2">
             {loading ? <Loader2 className="size-4 animate-spin" /> : <UserPlus className="size-4" />}

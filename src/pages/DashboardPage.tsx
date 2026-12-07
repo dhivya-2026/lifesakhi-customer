@@ -15,9 +15,11 @@ import {
   Sparkles,
   ArrowRight,
   ExternalLink,
+  KeyRound,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { supabase, APP_CONFIG } from "../lib/supabase";
+import { ChangePasswordModal } from "../components/ChangePasswordModal";
 
 export function DashboardPage() {
   const { user, loading, signOut } = useAuth();
@@ -30,6 +32,7 @@ export function DashboardPage() {
   const [services, setServices] = useState<any[]>([]);
   const [fetching, setFetching] = useState(true);
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
+  const [pwModalOpen, setPwModalOpen] = useState(false);
 
   const [famForm, setFamForm] = useState({ full_name: "", relationship: "Mother", age: "", primary_language: "Tamil", mobility_level: "independent" });
   const [ticketForm, setTicketForm] = useState({ subject: "", description: "", booking_id: "" });
@@ -178,6 +181,15 @@ export function DashboardPage() {
               <PlusCircle className="size-4" /> Book Care
             </Link>
             <button
+              type="button"
+              onClick={() => setPwModalOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#D8CFC4] bg-white hover:bg-[#FAF7F2] px-3.5 py-2 text-xs font-medium text-[#1F2B28]"
+              title="Change Password"
+            >
+              <KeyRound className="size-3.5 text-[#1F4E46]" />
+              <span className="hidden sm:inline">Password</span>
+            </button>
+            <button
               onClick={() => signOut()}
               className="inline-flex items-center gap-1.5 rounded-full border border-[#D8CFC4] bg-white hover:bg-[#FAF7F2] px-3.5 py-2 text-xs font-medium text-[#1F2B28]"
             >
@@ -186,6 +198,8 @@ export function DashboardPage() {
           </div>
         </div>
       </header>
+
+      <ChangePasswordModal open={pwModalOpen} onClose={() => setPwModalOpen(false)} />
 
       {/* Main Shell */}
       <div className="max-w-7xl w-full mx-auto flex-1 px-4 sm:px-8 py-6 grid lg:grid-cols-[240px_1fr] gap-6">

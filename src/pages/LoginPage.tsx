@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { LogIn, Mail, Lock, ArrowLeft, Loader2, ShieldCheck } from "lucide-react";
 import { supabase, APP_CONFIG } from "../lib/supabase";
+import { PasswordInput } from "../components/PasswordInput";
 
 export function LoginPage() {
   const [params] = useSearchParams();
@@ -43,7 +44,7 @@ export function LoginPage() {
       return;
     }
     const { error: resetErr } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/login`,
+      redirectTo: `${window.location.origin}/reset-password`,
     });
     if (resetErr) setError(resetErr.message);
     else setMessage("Password reset link sent to your email.");
@@ -76,7 +77,7 @@ export function LoginPage() {
           </div>
           <div className="space-y-1">
             <label className="text-xs font-medium text-[#1F2B28] flex items-center gap-1.5"><Lock className="size-3.5 text-[#1F4E46]" /> Password</label>
-            <input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} className="w-full h-11 rounded-xl border border-[#D8CFC4] px-3.5 text-sm" placeholder="••••••••" />
+            <PasswordInput required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" />
           </div>
           <button type="submit" disabled={loading} className="w-full h-11 rounded-full bg-[#1F4E46] hover:bg-[#173d36] text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors">
             {loading ? <Loader2 className="size-4 animate-spin" /> : <LogIn className="size-4" />}
