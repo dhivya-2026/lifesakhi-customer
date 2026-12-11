@@ -20,7 +20,7 @@ export function LoginPage() {
     setError(null);
     setMessage(null);
     if (!supabase) {
-      setError("Supabase environment is not configured.");
+      setError("Authentication service is not configured.");
       return;
     }
     setLoading(true);

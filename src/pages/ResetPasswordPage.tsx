@@ -17,7 +17,7 @@ export function ResetPasswordPage() {
     setError(null);
     if (newPassword.length < 8) return setError("Password must be at least 8 characters.");
     if (newPassword !== confirmPassword) return setError("Passwords do not match.");
-    if (!supabase) return setError("Supabase not configured.");
+    if (!supabase) return setError("Authentication service is not configured.");
 
     setSaving(true);
     try {
