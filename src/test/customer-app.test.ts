@@ -6,6 +6,8 @@ import {
   resolveCustomerService,
 } from "../lib/catalogue";
 import { matchesBookingFilter } from "../components/customer/BookingsAndCoordinationModule";
+import { getUiCopy, LANGUAGE_OPTIONS } from "../lib/i18n";
+import { getStatusLabel } from "../components/customer/StatusBadge";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -99,5 +101,23 @@ describe("lifesakhi-customer — My Bookings Status Filtering", () => {
     expect(sampleBookings.filter((b) => matchesBookingFilter(b, "in_progress")).map((b) => b.booking_id)).toEqual(["BK-5"]);
     expect(sampleBookings.filter((b) => matchesBookingFilter(b, "completed")).map((b) => b.booking_id)).toEqual(["BK-6"]);
     expect(sampleBookings.filter((b) => matchesBookingFilter(b, "cancelled")).map((b) => b.booking_id)).toEqual(["BK-7"]);
+  });
+});
+
+describe("lifesakhi-customer — Status Mapping & Regional Language Foundation", () => {
+  it("maps internal operational statuses to user-friendly labels cleanly", () => {
+    expect(getStatusLabel("draft")).toBe("Draft");
+    expect(getStatusLabel("saha_accepted")).toBe("Confirmed");
+    expect(getStatusLabel("awaiting_assignment")).toBe("Awaiting Assignment");
+    expect(getStatusLabel("captured")).toBe("Paid");
+  });
+
+  it("supports English and South Indian regional interface copy safely", () => {
+    expect(LANGUAGE_OPTIONS.map((l) => l.code)).toEqual(["en", "ta", "kn", "te"]);
+    expect(getUiCopy("en").greeting).toBe("Namaste");
+    expect(getUiCopy("ta").greeting).toBe("வணக்கம்");
+    expect(getUiCopy("kn").greeting).toBe("ನಮಸ್ಕಾರ");
+    expect(getUiCopy("te").greeting).toBe("నమస్కారం");
+    expect(getUiCopy("unknown").greeting).toBe("Namaste");
   });
 });

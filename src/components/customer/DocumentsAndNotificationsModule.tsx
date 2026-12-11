@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Bell,
   CheckCheck,
@@ -46,10 +46,46 @@ export function DocumentCentreModule({
   const [bookingFilter, setBookingFilter] = useState(initialBookingFilter);
   const [previewInvoice, setPreviewInvoice] = useState<any | null>(null);
   const [uploading, setUploading] = useState(false);
-  const [uploadBookingId, setUploadBookingId] = useState(bookings[0]?.booking_id || "");
+  const [uploadBookingId, setUploadBookingId] = useState(bookings[0]?.booking_id || "general");
+  const [storageFiles, setStorageFiles] = useState<DocumentRecord[]>([]);
+
+  async function loadStorageFiles() {
+    if (!supabase || !userId) return;
+    const folders = ["general", ...bookings.slice(0, 12).map((b) => b.booking_id)];
+    const collected: DocumentRecord[] = [];
+    for (const folder of folders) {
+      const { data } = await supabase.storage.from("booking-documents").list(`${userId}/${folder}`, {
+        limit: 25,
+      });
+      if (Array.isArray(data)) {
+        for (const obj of data) {
+          if (!obj.name || obj.name.startsWith(".")) continue;
+          collected.push({
+            id: `STG-${folder}-${obj.name}`,
+            title: obj.name.replace(/^\d+_/, ""),
+            category: "uploaded",
+            booking_id: folder === "general" ? "General Account" : folder,
+            date: obj.updated_at || obj.created_at || new Date().toISOString(),
+            storage_path: `${userId}/${folder}/${obj.name}`,
+            meta: "Private Encrypted Upload",
+          });
+        }
+      }
+    }
+    setStorageFiles(collected);
+  }
+
+  useEffect(() => {
+    setBookingFilter(initialBookingFilter);
+  }, [initialBookingFilter]);
+
+  useEffect(() => {
+    loadStorageFiles();
+  }, [userId, bookings.length]);
 
   const allDocs = useMemo<DocumentRecord[]>(() => {
     const items: DocumentRecord[] = [];
+    const seenPaths = new Set<string>();
     for (const inv of invoices) {
       items.push({
         id: `INV-${inv.id}`,
@@ -86,6 +122,7 @@ export function DocumentCentreModule({
       }
       if (Array.isArray(b.documents)) {
         b.documents.forEach((doc: any, idx: number) => {
+          if (doc.storage_path) seenPaths.add(doc.storage_path);
           items.push({
             id: `UPL-${b.booking_id}-${idx}`,
             title: doc.name || doc.title || "Supporting Document",
@@ -98,8 +135,13 @@ export function DocumentCentreModule({
         });
       }
     }
+    for (const sf of storageFiles) {
+      if (!sf.storage_path || !seenPaths.has(sf.storage_path)) {
+        items.push(sf);
+      }
+    }
     return items.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-  }, [bookings, invoices, payments]);
+  }, [bookings, invoices, payments, storageFiles]);
 
   const filtered = useMemo(() => {
     return allDocs.filter((d) => {
@@ -134,6 +176,7 @@ export function DocumentCentreModule({
         onFeedbackMsg(`Upload failed: ${error.message}`);
       } else {
         onFeedbackMsg(`Document "${file.name}" encrypted & saved in your private Document Centre.`);
+        await loadStorageFiles();
         await onRefresh();
       }
     } finally {

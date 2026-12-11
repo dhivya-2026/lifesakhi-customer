@@ -72,6 +72,10 @@ export function BookingPage() {
   );
   const [serviceId, setServiceId] = useState<string>(initialService.service_id);
   const [frequency, setFrequency] = useState<"one_time" | "recurring">(savedDraft?.frequency || "one_time");
+  const [recurringCadence, setRecurringCadence] = useState<string>(
+    savedDraft?.recurringCadence || "weekly"
+  );
+  const [savedAddresses, setSavedAddresses] = useState<any[]>([]);
 
   const [city, setCity] = useState<string>(urlCity || savedDraft?.city || "Bengaluru");
   const [cities, setCities] = useState<string[]>(["Bengaluru", "Chennai", "Hyderabad", "Coimbatore"]);
@@ -130,6 +134,7 @@ export function BookingPage() {
           step,
           serviceId,
           frequency,
+          recurringCadence,
           city,
           dynamicAnswers,
           uploadedDocs,
@@ -153,6 +158,7 @@ export function BookingPage() {
     step,
     serviceId,
     frequency,
+    recurringCadence,
     city,
     dynamicAnswers,
     uploadedDocs,
@@ -185,7 +191,11 @@ export function BookingPage() {
       if (user) {
         const [{ data: fam }, { data: cust }] = await Promise.all([
           client.from("family_members").select("*").order("created_at", { ascending: false }),
-          client.from("customers").select("customer_id, phone, address, city").eq("auth_user_id", user.id).maybeSingle(),
+          client
+            .from("customers")
+            .select("customer_id, phone, address, city, preferences")
+            .eq("auth_user_id", user.id)
+            .maybeSingle(),
         ]);
         if (fam) {
           const activeFam = fam.filter((m: any) => m.is_active !== false);
@@ -201,7 +211,16 @@ export function BookingPage() {
         }
         if (cust?.customer_id) {
           setCustomerId(cust.customer_id);
-          if (!serviceLocation && cust.address) setServiceLocation(cust.address);
+          const addrList = Array.isArray(cust.preferences?.saved_addresses)
+            ? cust.preferences.saved_addresses
+            : [];
+          setSavedAddresses(addrList);
+          const defAddr = addrList.find((a: any) => a.isDefault) || addrList[0];
+          if (!serviceLocation && defAddr?.line) {
+            setServiceLocation(`${defAddr.line}${defAddr.landmark ? `, ${defAddr.landmark}` : ""}`);
+          } else if (!serviceLocation && cust.address) {
+            setServiceLocation(cust.address);
+          }
           if (!emergencyContact && cust.phone) setEmergencyContact(cust.phone);
         }
 
@@ -378,6 +397,7 @@ export function BookingPage() {
           ...dynamicAnswers,
           service_variant_id: selectedService.service_id,
           frequency,
+          recurring_cadence: frequency === "recurring" ? recurringCadence : null,
           beneficiary_name: beneficiaryName,
           emergency_contact: emergencyContact || null,
         },
@@ -456,6 +476,7 @@ export function BookingPage() {
           ...dynamicAnswers,
           service_variant_id: selectedService.service_id,
           frequency,
+          recurring_cadence: frequency === "recurring" ? recurringCadence : null,
           beneficiary_name: beneficiaryName,
           emergency_contact: emergencyContact || null,
           _draft_booking_id: draftBookingId || undefined,
@@ -722,6 +743,26 @@ export function BookingPage() {
                   </select>
                 </div>
               </div>
+              {frequency === "recurring" && (
+                <div className="rounded-2xl border border-[#344C42]/20 bg-[#E4ECE7]/55 p-4 grid sm:grid-cols-2 gap-3 text-xs">
+                  <div>
+                    <label className="font-semibold text-[#302B2B]">Recurring Cadence</label>
+                    <select
+                      value={recurringCadence}
+                      onChange={(e) => setRecurringCadence(e.target.value)}
+                      className="mt-1 w-full h-10 rounded-xl border border-[#DCCEC0] bg-white px-3"
+                    >
+                      <option value="daily_ongoing">Daily Continuous Shifts</option>
+                      <option value="weekly">Every Week (Same Day)</option>
+                      <option value="biweekly">Twice Weekly</option>
+                      <option value="monthly">Monthly Renewal</option>
+                    </select>
+                  </div>
+                  <div className="flex items-center text-[#5C5552]">
+                    Our Care Desk coordinates continuous or backup Saha continuity for your selected cadence.
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -1040,16 +1081,38 @@ export function BookingPage() {
                   </div>
                 </div>
               ) : (
-                <div>
-                  <label className="text-xs font-semibold text-[#302B2B] flex items-center gap-1">
-                    <MapPin className="size-3.5 text-[#344C42]" /> Exact Service Address &amp; Landmark ({city}) *
-                  </label>
-                  <input
-                    value={serviceLocation}
-                    onChange={(e) => setServiceLocation(e.target.value)}
-                    placeholder="Flat / House No., Street, Locality & Landmark"
-                    className="mt-1 w-full h-11 rounded-xl border border-[#DCCEC0] px-3.5 text-sm bg-white"
-                  />
+                <div className="space-y-2.5">
+                  {savedAddresses.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      <span className="font-semibold text-[#5C5552]">Saved Addresses:</span>
+                      {savedAddresses.map((addr: any) => (
+                        <button
+                          key={addr.id}
+                          type="button"
+                          onClick={() => {
+                            if (addr.city) setCity(addr.city);
+                            setServiceLocation(
+                              `${addr.line}${addr.landmark ? `, ${addr.landmark}` : ""}`
+                            );
+                          }}
+                          className="rounded-full border border-[#344C42]/30 bg-[#E4ECE7]/60 hover:bg-[#E4ECE7] px-3 py-1 font-medium text-[#344C42]"
+                        >
+                          Use {addr.label} ({addr.city})
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <div>
+                    <label className="text-xs font-semibold text-[#302B2B] flex items-center gap-1">
+                      <MapPin className="size-3.5 text-[#344C42]" /> Exact Service Address &amp; Landmark ({city}) *
+                    </label>
+                    <input
+                      value={serviceLocation}
+                      onChange={(e) => setServiceLocation(e.target.value)}
+                      placeholder="Flat / House No., Street, Locality & Landmark"
+                      className="mt-1 w-full h-11 rounded-xl border border-[#DCCEC0] px-3.5 text-sm bg-white"
+                    />
+                  </div>
                 </div>
               )}
 

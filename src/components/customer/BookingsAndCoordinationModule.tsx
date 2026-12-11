@@ -22,7 +22,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { supabase } from "../../lib/supabase";
-import { EmptyState, StatusBadge } from "./StatusBadge";
+import { ConfirmDialog, EmptyState, StatusBadge } from "./StatusBadge";
 
 export type BookingFilterKey =
   | "all"
@@ -67,6 +67,7 @@ export function BookingsModule({
   bookings,
   family,
   invoices,
+  initialFilter = "all",
   onRefresh,
   onFeedbackMsg,
   onOpenCoordination,
@@ -76,19 +77,25 @@ export function BookingsModule({
   bookings: any[];
   family: any[];
   invoices: any[];
+  initialFilter?: BookingFilterKey;
   onRefresh: () => Promise<void>;
   onFeedbackMsg: (msg: string) => void;
   onOpenCoordination: (bookingId: string) => void;
   onOpenDocuments: (bookingId: string) => void;
   onOpenSupportForBooking: (bookingId: string) => void;
 }) {
-  const [filter, setFilter] = useState<BookingFilterKey>("all");
+  const [filter, setFilter] = useState<BookingFilterKey>(initialFilter);
   const [detailBooking, setDetailBooking] = useState<any | null>(null);
+  const [cancelTargetId, setCancelTargetId] = useState<string | null>(null);
   const [rescheduleBooking, setRescheduleBooking] = useState<any | null>(null);
   const [newDate, setNewDate] = useState("");
   const [newTime, setNewTime] = useState("");
   const [rescheduleReason, setRescheduleReason] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setFilter(initialFilter);
+  }, [initialFilter]);
 
   const memberById = useMemo(() => new Map(family.map((m) => [m.member_id, m])), [family]);
   const invoiceByBooking = useMemo(() => new Map(invoices.map((inv) => [inv.booking_id, inv])), [invoices]);
@@ -307,7 +314,7 @@ export function BookingsModule({
                           <button
                             type="button"
                             disabled={busyId === b.booking_id}
-                            onClick={() => handleCancel(b.booking_id)}
+                            onClick={() => setCancelTargetId(b.booking_id)}
                             className="rounded-full border border-red-200 px-3 py-1.5 font-medium text-red-700 hover:bg-red-50 inline-flex items-center gap-1"
                           >
                             <XCircle className="size-3.5" /> Cancel
@@ -487,6 +494,20 @@ export function BookingsModule({
           </form>
         </div>
       )}
+      <ConfirmDialog
+        open={Boolean(cancelTargetId)}
+        title={`Cancel Booking ${cancelTargetId || ""}?`}
+        message="Are you sure you want to cancel this booking request? If a Saha has already been assigned, cancellation updates our operations desk immediately."
+        confirmLabel="Yes, Cancel Booking"
+        busy={Boolean(cancelTargetId && busyId === cancelTargetId)}
+        onCancel={() => setCancelTargetId(null)}
+        onConfirm={async () => {
+          if (cancelTargetId) {
+            await handleCancel(cancelTargetId);
+            setCancelTargetId(null);
+          }
+        }}
+      />
     </div>
   );
 }

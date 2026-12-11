@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Archive, Edit3, PlusCircle, ShieldCheck, UserPlus, Users } from "lucide-react";
 import { supabase } from "../../lib/supabase";
-import { EmptyState } from "./StatusBadge";
+import { ConfirmDialog, EmptyState } from "./StatusBadge";
 
 function computeAgeFromDob(dob?: string | null, fallbackAge?: number | null): number | null {
   if (dob) {
@@ -31,6 +31,7 @@ export function FamilyCircleModule({
 }) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [selectedView, setSelectedView] = useState<any | null>(null);
+  const [archiveTarget, setArchiveTarget] = useState<{ id: string; name: string } | null>(null);
   const [form, setForm] = useState({
     full_name: "",
     relationship: "Mother",
@@ -359,7 +360,7 @@ export function FamilyCircleModule({
                       </button>
                       <button
                         type="button"
-                        onClick={() => handleArchive(m.member_id, m.full_name)}
+                        onClick={() => setArchiveTarget({ id: m.member_id, name: m.full_name })}
                         className="rounded-full border border-red-200 px-3 py-1.5 font-medium text-red-700 inline-flex items-center gap-1"
                       >
                         <Archive className="size-3" /> Archive
@@ -404,6 +405,20 @@ export function FamilyCircleModule({
           )}
         </div>
       </div>
+
+      <ConfirmDialog
+        open={Boolean(archiveTarget)}
+        title={`Archive ${archiveTarget?.name || "Beneficiary"}?`}
+        message="Archiving removes this profile from active booking selectors while preserving historical booking and care records."
+        confirmLabel="Archive Member"
+        onCancel={() => setArchiveTarget(null)}
+        onConfirm={async () => {
+          if (archiveTarget) {
+            await handleArchive(archiveTarget.id, archiveTarget.name);
+            setArchiveTarget(null);
+          }
+        }}
+      />
     </div>
   );
 }
