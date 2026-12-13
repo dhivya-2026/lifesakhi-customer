@@ -33,7 +33,12 @@ export type CustomerTabId =
   | "documents"
   | "notifications"
   | "profile"
-  | "support";
+  | "support"
+  | "vouchers"
+  | "rewards"
+  | "referrals"
+  | "feedback"
+  | "complaints";
 
 type ActivityFilter = "all" | "bookings" | "services" | "payments" | "support";
 
@@ -46,6 +51,9 @@ export function AnalyticsAndOverviewSection({
   payments,
   tickets,
   recentHistory,
+  rewardBalanceInr = 0,
+  activeVouchersCount = 0,
+  pendingFeedbackCount = 0,
   onNavigateTab,
   onOpenBookingsFilter,
   onOpenCoordination,
@@ -59,6 +67,9 @@ export function AnalyticsAndOverviewSection({
   payments: any[];
   tickets: any[];
   recentHistory: any[];
+  rewardBalanceInr?: number;
+  activeVouchersCount?: number;
+  pendingFeedbackCount?: number;
   onNavigateTab: (tab: CustomerTabId) => void;
   onOpenBookingsFilter?: (filter: BookingFilterKey) => void;
   onOpenCoordination?: (bookingId: string) => void;
@@ -764,6 +775,46 @@ export function AnalyticsAndOverviewSection({
             )}
           </div>
         </div>
+      </section>
+
+      {/* Engagement Summary: Rewards, Vouchers & Pending Feedback */}
+      <section className="grid sm:grid-cols-3 gap-4">
+        <button
+          type="button"
+          onClick={() => onNavigateTab("rewards")}
+          className="card-soft p-4 text-left hover:border-[#344C42] transition flex items-center justify-between gap-3"
+        >
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#B9583F]">LifeSakhi Rewards</p>
+            <p className="font-display text-xl font-bold text-[#302B2B] mt-0.5">₹{Math.round(rewardBalanceInr).toLocaleString("en-IN")}</p>
+            <p className="text-[11px] text-[#5C5552]">Available credit balance</p>
+          </div>
+          <ArrowRight className="size-4 text-[#344C42]" />
+        </button>
+        <button
+          type="button"
+          onClick={() => onNavigateTab("vouchers")}
+          className="card-soft p-4 text-left hover:border-[#344C42] transition flex items-center justify-between gap-3"
+        >
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#344C42]">Exclusive Offers</p>
+            <p className="font-display text-xl font-bold text-[#302B2B] mt-0.5">{activeVouchersCount} Active</p>
+            <p className="text-[11px] text-[#5C5552]">View eligible campaign vouchers</p>
+          </div>
+          <ArrowRight className="size-4 text-[#344C42]" />
+        </button>
+        <button
+          type="button"
+          onClick={() => onNavigateTab("feedback")}
+          className="card-soft p-4 text-left hover:border-[#344C42] transition flex items-center justify-between gap-3"
+        >
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#742F43]">Pending Feedback</p>
+            <p className="font-display text-xl font-bold text-[#302B2B] mt-0.5">{pendingFeedbackCount}</p>
+            <p className="text-[11px] text-[#5C5552]">Share ratings for care sessions</p>
+          </div>
+          <ArrowRight className="size-4 text-[#344C42]" />
+        </button>
       </section>
 
       {/* 8. Explore Services Preview */}

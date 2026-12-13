@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import {
+  Award,
   Bell,
   CalendarCheck,
   ChevronDown,
@@ -15,11 +16,15 @@ import {
   LogOut,
   MapPin,
   Menu,
+  MessageSquareWarning,
   PanelLeftClose,
   PanelLeftOpen,
   Phone,
   PlusCircle,
+  Share2,
   ShieldCheck,
+  Star,
+  TicketPercent,
   UserCheck,
   UserCircle2,
   Users,
@@ -47,6 +52,15 @@ import {
 } from "../components/customer/DocumentsAndNotificationsModule";
 import { CareSupportModule } from "../components/customer/CareSupportModule";
 import { ProfileAndAddressModule } from "../components/customer/ProfileAndAddressModule";
+import {
+  CustomerComplaintsModule,
+  CustomerFeedbackModule,
+} from "../components/customer/FeedbackAndComplaintsModule";
+import {
+  MyReferralsModule,
+  MyRewardsModule,
+  MyVouchersModule,
+} from "../components/customer/VouchersRewardsReferralsModule";
 
 const LANG_STORAGE_KEY = "lifesakhi_customer_lang_v1";
 
@@ -70,6 +84,20 @@ export function DashboardPage() {
   const [payments, setPayments] = useState<any[]>([]);
   const [notifications, setNotifications] = useState<any[]>([]);
   const [recentHistory, setRecentHistory] = useState<any[]>([]);
+  const [customerFeedback, setCustomerFeedback] = useState<any[]>([]);
+  const [feedbackRequests, setFeedbackRequests] = useState<any[]>([]);
+  const [complaints, setComplaints] = useState<any[]>([]);
+  const [complaintUpdates, setComplaintUpdates] = useState<any[]>([]);
+  const [activeVouchers, setActiveVouchers] = useState<any[]>([]);
+  const [customerVouchers, setCustomerVouchers] = useState<any[]>([]);
+  const [voucherRedemptions, setVoucherRedemptions] = useState<any[]>([]);
+  const [rewardWallet, setRewardWallet] = useState<any | null>(null);
+  const [rewardTx, setRewardTx] = useState<any[]>([]);
+  const [customerReferrals, setCustomerReferrals] = useState<any[]>([]);
+  const [smartOffers, setSmartOffers] = useState<{ segments: string[]; offers: any[] }>({
+    segments: [],
+    offers: [],
+  });
   const [notifPrefs, setNotifPrefs] = useState({
     in_app_enabled: true,
     email_enabled: true,
@@ -124,6 +152,17 @@ export function DashboardPage() {
         { data: invData },
         { data: payData },
         { data: notifData },
+        { data: fbData },
+        { data: fbReqData },
+        { data: compData },
+        { data: compUpdData },
+        { data: vouchData },
+        { data: cvData },
+        { data: vrData },
+        { data: rwData },
+        { data: rtxData },
+        { data: refData },
+        { data: smartData },
       ] = await Promise.all([
         supabase.from("customers").select("*").eq("auth_user_id", user.id).maybeSingle(),
         supabase.from("profiles").select("id, full_name, phone, city").eq("auth_user_id", user.id).maybeSingle(),
@@ -134,7 +173,41 @@ export function DashboardPage() {
         supabase.from("invoices").select("*").order("issued_at", { ascending: false }),
         supabase.from("payments").select("*").order("created_at", { ascending: false }),
         supabase.from("notifications").select("*").order("created_at", { ascending: false }).limit(50),
+        supabase.from("customer_feedback").select("*").order("created_at", { ascending: false }),
+        supabase.from("feedback_requests").select("*").order("created_at", { ascending: false }),
+        supabase.from("complaints").select("*").order("created_at", { ascending: false }),
+        supabase.from("complaint_updates").select("*").order("created_at", { ascending: true }),
+        supabase.from("vouchers").select("*").eq("is_active", true).order("created_at", { ascending: false }),
+        supabase.from("customer_vouchers").select("*, vouchers(*)").order("assigned_at", { ascending: false }),
+        supabase.from("voucher_redemptions").select("*").order("created_at", { ascending: false }),
+        supabase.from("customer_reward_wallets").select("*").maybeSingle(),
+        supabase.from("reward_transactions").select("*").order("created_at", { ascending: false }).limit(60),
+        supabase.from("customer_referrals").select("*").order("created_at", { ascending: false }),
+        supabase.rpc("get_customer_smart_offers"),
       ]);
+
+      // Auto-attribute signup referral code cleanly once if present
+      const signupRefCode = user.user_metadata?.referral_code;
+      if (signupRefCode && cust?.customer_id && !cust.referred_by_customer_id) {
+        await supabase.rpc("attribute_customer_referral", { p_referral_code: String(signupRefCode) });
+      }
+
+      setCustomerFeedback(fbData || []);
+      setFeedbackRequests(fbReqData || []);
+      setComplaints(compData || []);
+      setComplaintUpdates(compUpdData || []);
+      setActiveVouchers(vouchData || []);
+      setCustomerVouchers(cvData || []);
+      setVoucherRedemptions(vrData || []);
+      setRewardWallet(rwData || null);
+      setRewardTx(rtxData || []);
+      setCustomerReferrals(refData || []);
+      if (smartData && typeof smartData === "object") {
+        setSmartOffers({
+          segments: Array.isArray(smartData.segments) ? smartData.segments : [],
+          offers: Array.isArray(smartData.offers) ? smartData.offers : [],
+        });
+      }
 
       if (cust?.customer_id) {
         setCustomerId(cust.customer_id);
@@ -233,6 +306,16 @@ export function DashboardPage() {
         { id: "family", label: "Family Circle", icon: Users, badge: family.filter((m) => m.is_active !== false).length },
         { id: "coordination", label: "Care Coordination", icon: UserCheck },
         { id: "documents", label: "Documents", icon: FileText },
+      ],
+    },
+    {
+      groupLabel: "ENGAGEMENT & REWARDS",
+      items: [
+        { id: "vouchers", label: "My Vouchers", icon: TicketPercent, badge: activeVouchers.length },
+        { id: "rewards", label: "My Rewards", icon: Award },
+        { id: "referrals", label: "Sakhi Share", icon: Share2, badge: customerReferrals.length },
+        { id: "feedback", label: "My Feedback", icon: Star, badge: feedbackRequests.filter((r) => r.status === "pending").length },
+        { id: "complaints", label: "My Complaints", icon: MessageSquareWarning, badge: complaints.length },
       ],
     },
     {
@@ -577,6 +660,16 @@ export function DashboardPage() {
                   payments={payments}
                   tickets={tickets}
                   recentHistory={recentHistory}
+                  rewardBalanceInr={Number(rewardWallet?.available_balance_inr || 0)}
+                  activeVouchersCount={activeVouchers.length}
+                  pendingFeedbackCount={
+                    feedbackRequests.filter((r) => r.status === "pending").length +
+                    bookings.filter(
+                      (b) =>
+                        ["completed", "in_progress", "assigned", "saha_accepted"].includes(b.booking_status) &&
+                        !customerFeedback.some((f) => f.booking_id === b.booking_id)
+                    ).length
+                  }
                   onNavigateTab={selectTab}
                   onOpenBookingsFilter={(nextFilter) => {
                     setBookingsFilter(nextFilter);
@@ -681,6 +774,48 @@ export function DashboardPage() {
                   onChangeLanguage={updateLanguage}
                   onOpenPasswordModal={() => setPwModalOpen(true)}
                   onSignOut={signOut}
+                  onRefresh={refreshData}
+                  onFeedbackMsg={setFeedbackMsg}
+                />
+              )}
+
+              {tab === "vouchers" && (
+                <MyVouchersModule
+                  activeVouchers={activeVouchers}
+                  customerVouchers={customerVouchers}
+                  redemptions={voucherRedemptions}
+                  smartOffers={smartOffers}
+                />
+              )}
+
+              {tab === "rewards" && (
+                <MyRewardsModule wallet={rewardWallet} transactions={rewardTx} />
+              )}
+
+              {tab === "referrals" && (
+                <MyReferralsModule
+                  customerRow={customerRow}
+                  referrals={customerReferrals}
+                  onRefresh={refreshData}
+                  onFeedbackMsg={setFeedbackMsg}
+                />
+              )}
+
+              {tab === "feedback" && (
+                <CustomerFeedbackModule
+                  bookings={bookings}
+                  feedbackList={customerFeedback}
+                  feedbackRequests={feedbackRequests}
+                  onRefresh={refreshData}
+                  onFeedbackMsg={setFeedbackMsg}
+                />
+              )}
+
+              {tab === "complaints" && (
+                <CustomerComplaintsModule
+                  bookings={bookings}
+                  complaints={complaints}
+                  complaintUpdates={complaintUpdates}
                   onRefresh={refreshData}
                   onFeedbackMsg={setFeedbackMsg}
                 />

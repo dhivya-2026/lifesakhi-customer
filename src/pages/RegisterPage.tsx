@@ -8,12 +8,14 @@ export function RegisterPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const nextPath = params.get("next") || "/dashboard";
+  const urlRef = params.get("ref") || "";
 
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
   const [city, setCity] = useState("Bengaluru");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [referralCode, setReferralCode] = useState(urlRef.toUpperCase());
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -32,7 +34,12 @@ export function RegisterPage() {
         email: email.trim(),
         password,
         options: {
-          data: { full_name: fullName.trim(), phone: phone.trim(), city },
+          data: {
+            full_name: fullName.trim(),
+            phone: phone.trim(),
+            city,
+            referral_code: referralCode.trim() ? referralCode.trim().toUpperCase() : undefined,
+          },
           emailRedirectTo: `${window.location.origin}/login?next=${encodeURIComponent(nextPath)}`,
         },
       });
@@ -85,6 +92,12 @@ export function RegisterPage() {
           </div>
           <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email Address *" className="w-full h-11 rounded-xl border border-[#DCCEC0] bg-white px-3.5 text-sm" />
           <PasswordInput required minLength={8} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password (min 8 chars) *" />
+          <input
+            value={referralCode}
+            onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
+            placeholder="Sakhi Share Referral Code (Optional)"
+            className="w-full h-10 rounded-xl border border-[#DCCEC0] bg-white px-3.5 text-xs font-mono uppercase"
+          />
 
           <button type="submit" disabled={loading} className="w-full h-11 rounded-full bg-[#B9583F] hover:bg-[#a14933] text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors">
             {loading ? <Loader2 className="size-4 animate-spin" /> : <UserPlus className="size-4" />}

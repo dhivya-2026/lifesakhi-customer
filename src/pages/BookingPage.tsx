@@ -49,6 +49,7 @@ export function BookingPage() {
   const urlCity = params.get("city");
   const urlDraftId = params.get("draft");
   const urlMemberId = params.get("member");
+  const urlVoucher = params.get("voucher");
 
   const savedDraft = (() => {
     try {
@@ -119,6 +120,14 @@ export function BookingPage() {
   // Post-submission confirmation + Recommendations state
   const [bookingRef, setBookingRef] = useState<string | null>(null);
   const [serverPricing, setServerPricing] = useState<any>(null);
+  const [voucherCodeInput, setVoucherCodeInput] = useState<string>(urlVoucher ? urlVoucher.toUpperCase() : "");
+  const [appliedVoucherCode, setAppliedVoucherCode] = useState<string>("");
+  const [rewardWalletBalance, setRewardWalletBalance] = useState<number>(0);
+  const [useRewardInr, setUseRewardInr] = useState<number>(0);
+  const [suggestedOffers, setSuggestedOffers] = useState<any[]>([]);
+  const [voucherQuote, setVoucherQuote] = useState<any>(null);
+  const [voucherError, setVoucherError] = useState<string | null>(null);
+  const [validatingVoucher, setValidatingVoucher] = useState(false);
   const [loadingRecs, setLoadingRecs] = useState(false);
   const [recommendations, setRecommendations] = useState<any[]>([]);
   const [selectedSahaId, setSelectedSahaId] = useState<string | null>(null);
@@ -189,14 +198,18 @@ export function BookingPage() {
       if (locData && locData.length > 0) setCities(locData.map((l: any) => l.city));
 
       if (user) {
-        const [{ data: fam }, { data: cust }] = await Promise.all([
+        const [{ data: fam }, { data: cust }, { data: rw }, { data: smartData }] = await Promise.all([
           client.from("family_members").select("*").order("created_at", { ascending: false }),
           client
             .from("customers")
             .select("customer_id, phone, address, city, preferences")
             .eq("auth_user_id", user.id)
             .maybeSingle(),
+          client.from("customer_reward_wallets").select("*").maybeSingle(),
+          client.rpc("get_customer_smart_offers"),
         ]);
+        if (rw?.available_balance_inr) setRewardWalletBalance(Number(rw.available_balance_inr));
+        if (Array.isArray(smartData?.offers)) setSuggestedOffers(smartData.offers);
         if (fam) {
           const activeFam = fam.filter((m: any) => m.is_active !== false);
           setFamilyMembers(activeFam);
@@ -443,6 +456,43 @@ export function BookingPage() {
     }
   }
 
+  async function validateQuote(codeOverride?: string, rewardOverride?: number) {
+    if (!supabase) return;
+    const codeToCheck = (codeOverride !== undefined ? codeOverride : voucherCodeInput).trim().toUpperCase();
+    const rewardToCheck = rewardOverride !== undefined ? rewardOverride : useRewardInr;
+    if (!codeToCheck && rewardToCheck <= 0) {
+      setVoucherQuote(null);
+      setAppliedVoucherCode("");
+      setVoucherError(null);
+      return;
+    }
+    setValidatingVoucher(true);
+    setVoucherError(null);
+    try {
+      const { data, error: qErr } = await supabase.rpc("validate_voucher_quote", {
+        p_code: codeToCheck || null,
+        p_service_id: selectedService.db_service_id,
+        p_city: city,
+        p_duration_days: Math.max(1, durationDays),
+        p_reward_redeem_inr: Math.max(0, rewardToCheck),
+      });
+      if (qErr) {
+        setVoucherError(qErr.message);
+        setVoucherQuote(null);
+        setAppliedVoucherCode("");
+      } else if (!data?.valid) {
+        setVoucherError(data?.reason || "Voucher is not eligible for this booking.");
+        setVoucherQuote(null);
+        setAppliedVoucherCode("");
+      } else {
+        setVoucherQuote(data);
+        setAppliedVoucherCode(data.voucher_code || "");
+      }
+    } finally {
+      setValidatingVoucher(false);
+    }
+  }
+
   async function handleSubmit() {
     setError(null);
     if (!supabase) return setError("Booking service unavailable.");
@@ -482,6 +532,8 @@ export function BookingPage() {
           _draft_booking_id: draftBookingId || undefined,
           _documents: uploadedDocs,
         },
+        p_voucher_code: appliedVoucherCode || null,
+        p_reward_redeem_inr: Math.max(0, useRewardInr),
       });
 
       if (rpcErr || !data?.booking_id) {
@@ -1203,6 +1255,96 @@ export function BookingPage() {
                 </div>
               </div>
 
+              {/* Voucher & LifeSakhi Rewards Checkout Integration */}
+              <div className="rounded-2xl border border-[#DCCEC0] bg-[#FFFDFB] p-5 space-y-3 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold uppercase text-[#344C42]">
+                    Apply Voucher or LifeSakhi Rewards
+                  </span>
+                  {rewardWalletBalance > 0 && (
+                    <span className="text-[11px] font-semibold text-[#B9583F]">
+                      Wallet Balance: ₹{Math.round(rewardWalletBalance).toLocaleString("en-IN")}
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  <input
+                    value={voucherCodeInput}
+                    onChange={(e) => setVoucherCodeInput(e.target.value.toUpperCase())}
+                    placeholder="Enter voucher code (e.g. WELCOME10)"
+                    className="flex-1 min-w-[180px] h-10 rounded-xl border border-[#DCCEC0] bg-white px-3 font-mono uppercase"
+                  />
+                  <button
+                    type="button"
+                    disabled={validatingVoucher}
+                    onClick={() => validateQuote()}
+                    className="rounded-full bg-[#344C42] text-white px-4 py-2 font-semibold"
+                  >
+                    {validatingVoucher ? "Validating..." : "Apply Code"}
+                  </button>
+                  {(appliedVoucherCode || voucherQuote) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setVoucherCodeInput("");
+                        setAppliedVoucherCode("");
+                        setUseRewardInr(0);
+                        setVoucherQuote(null);
+                        setVoucherError(null);
+                      }}
+                      className="rounded-full border border-[#DCCEC0] px-3 py-2 font-semibold text-[#5C5552]"
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
+
+                {rewardWalletBalance >= 50 && (
+                  <label className="flex items-center gap-2 text-xs text-[#302B2B] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={useRewardInr > 0}
+                      onChange={(e) => {
+                        const nextReward = e.target.checked
+                          ? Math.min(rewardWalletBalance, 500, subtotal)
+                          : 0;
+                        setUseRewardInr(nextReward);
+                        void validateQuote(undefined, nextReward);
+                      }}
+                    />
+                    <span>
+                      Redeem up to ₹{Math.min(rewardWalletBalance, 500, subtotal).toLocaleString("en-IN")} from my LifeSakhi Rewards wallet
+                    </span>
+                  </label>
+                )}
+
+                {suggestedOffers.length > 0 && !appliedVoucherCode && (
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                    <span className="text-[11px] text-[#5C5552]">Eligible offers:</span>
+                    {suggestedOffers.slice(0, 4).map((o) => (
+                      <button
+                        key={o.code}
+                        type="button"
+                        onClick={() => {
+                          setVoucherCodeInput(o.code);
+                          void validateQuote(o.code);
+                        }}
+                        className="rounded-full bg-[#E4ECE7] hover:bg-[#d5e3db] text-[#344C42] px-2.5 py-1 text-[11px] font-mono font-bold"
+                      >
+                        {o.code}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {voucherError && (
+                  <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2">
+                    {voucherError}
+                  </p>
+                )}
+              </div>
+
               {/* Transparent Pricing Breakdown */}
               <div className="rounded-2xl bg-[#E4ECE7]/60 border border-[#344C42]/20 p-5 space-y-1.5 text-xs">
                 <div className="flex justify-between text-[#5C5552]">
@@ -1211,20 +1353,39 @@ export function BookingPage() {
                   </span>
                   <span>₹{subtotal.toLocaleString("en-IN")}</span>
                 </div>
+                {Number(voucherQuote?.discount_amount || 0) > 0 && (
+                  <div className="flex justify-between text-emerald-800 font-semibold">
+                    <span>Voucher Discount ({voucherQuote.voucher_code})</span>
+                    <span>-₹{Number(voucherQuote.discount_amount).toLocaleString("en-IN")}</span>
+                  </div>
+                )}
+                {Number(voucherQuote?.reward_redeemed || 0) > 0 && (
+                  <div className="flex justify-between text-emerald-800 font-semibold">
+                    <span>LifeSakhi Rewards Redeemed</span>
+                    <span>-₹{Number(voucherQuote.reward_redeemed).toLocaleString("en-IN")}</span>
+                  </div>
+                )}
                 {selectedService.gst_applicable && (
                   <div className="flex justify-between text-[#5C5552]">
                     <span>Statutory GST (18% · SAC 9993)</span>
-                    <span>₹{gst.toLocaleString("en-IN")}</span>
+                    <span>
+                      ₹{(voucherQuote ? Number(voucherQuote.gst) : gst).toLocaleString("en-IN")}
+                    </span>
                   </div>
                 )}
                 <div className="flex justify-between text-base font-bold text-[#344C42] pt-2 border-t border-[#344C42]/15">
                   <span>Estimated Total (Verified Server-Side)</span>
                   <span>
                     {selectedService.starting_price_inr
-                      ? `₹${estimatedTotal.toLocaleString("en-IN")}`
+                      ? `₹${(voucherQuote ? Number(voucherQuote.final_payable) : estimatedTotal).toLocaleString("en-IN")}`
                       : "Confirmed after assessment"}
                   </span>
                 </div>
+                {Number(voucherQuote?.total_savings || 0) > 0 && (
+                  <p className="text-[11px] font-semibold text-emerald-800 pt-0.5">
+                    Total Customer Savings: ₹{Number(voucherQuote.total_savings).toLocaleString("en-IN")}
+                  </p>
+                )}
               </div>
 
               <label className="flex items-start gap-2.5 text-xs text-[#5C5552] cursor-pointer">
