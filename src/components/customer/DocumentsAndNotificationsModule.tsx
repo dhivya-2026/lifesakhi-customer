@@ -340,6 +340,9 @@ const NOTIF_CATEGORIES = [
   { id: "family_updates", label: "Family Updates" },
   { id: "payment_updates", label: "Payment Updates" },
   { id: "support_requests", label: "Support Requests" },
+  { id: "feedback_updates", label: "Feedback" },
+  { id: "vouchers_offers", label: "Offers & Vouchers" },
+  { id: "rewards_referrals", label: "Rewards & Referrals" },
 ] as const;
 
 export function NotificationCentreModule({

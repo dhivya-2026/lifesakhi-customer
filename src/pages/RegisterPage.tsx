@@ -8,14 +8,14 @@ export function RegisterPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const nextPath = params.get("next") || "/dashboard";
-  const urlRef = params.get("ref") || "";
+  const initialRef = (params.get("ref") || "").toUpperCase();
 
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
   const [city, setCity] = useState("Bengaluru");
+  const [referralCode, setReferralCode] = useState(initialRef);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [referralCode, setReferralCode] = useState(urlRef.toUpperCase());
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -48,6 +48,9 @@ export function RegisterPage() {
         return;
       }
       if (data.session) {
+        if (referralCode.trim()) {
+          await supabase.rpc("claim_referral_code", { p_referral_code: referralCode.trim().toUpperCase() });
+        }
         navigate(nextPath.startsWith("/") && !nextPath.startsWith("//") ? nextPath : "/dashboard");
       } else {
         setNotice("Account created! Please check your email to verify your account before signing in.");
@@ -91,13 +94,8 @@ export function RegisterPage() {
             </select>
           </div>
           <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email Address *" className="w-full h-11 rounded-xl border border-[#DCCEC0] bg-white px-3.5 text-sm" />
+          <input value={referralCode} onChange={(e) => setReferralCode(e.target.value.toUpperCase())} placeholder="Referral Code (Optional, e.g. SAKHI-...)" className="w-full h-10 rounded-xl border border-[#DCCEC0] bg-white px-3.5 text-xs font-mono" />
           <PasswordInput required minLength={8} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password (min 8 chars) *" />
-          <input
-            value={referralCode}
-            onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
-            placeholder="Sakhi Share Referral Code (Optional)"
-            className="w-full h-10 rounded-xl border border-[#DCCEC0] bg-white px-3.5 text-xs font-mono uppercase"
-          />
 
           <button type="submit" disabled={loading} className="w-full h-11 rounded-full bg-[#B9583F] hover:bg-[#a14933] text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors">
             {loading ? <Loader2 className="size-4 animate-spin" /> : <UserPlus className="size-4" />}

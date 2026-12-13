@@ -122,28 +122,13 @@ describe("lifesakhi-customer — Status Mapping & Regional Language Foundation",
   });
 });
 
-describe("lifesakhi-customer — Vouchers, Feedback, Rewards & Referrals Security", () => {
-  it("keeps voucher discount calculations strictly server-side via validate_voucher_quote", () => {
+describe("lifesakhi-customer — Feedback Privacy & Voucher Checkout Safety", () => {
+  it("delegates final discount calculation strictly to server-side validate_and_preview_voucher & create_customer_booking RPCs", () => {
     const bookingSrc = fs.readFileSync(path.resolve(process.cwd(), "src/pages/BookingPage.tsx"), "utf-8");
-    expect(bookingSrc).toContain("validate_voucher_quote");
-    expect(bookingSrc).toContain("p_voucher_code");
-    expect(bookingSrc).toContain("p_reward_redeem_inr");
-  });
-
-  it("exposes 4-dimension ratings, independent testimonial consent & immutable rewards modules", () => {
-    const fbSrc = fs.readFileSync(
-      path.resolve(process.cwd(), "src/components/customer/FeedbackAndComplaintsModule.tsx"),
-      "utf-8"
-    );
-    expect(fbSrc).toContain("submit_customer_feedback");
-    expect(fbSrc).toContain("testimonial_publish_consent");
-    expect(fbSrc).toContain("create_customer_complaint");
-
-    const vrrSrc = fs.readFileSync(
-      path.resolve(process.cwd(), "src/components/customer/VouchersRewardsReferralsModule.tsx"),
-      "utf-8"
-    );
-    expect(vrrSrc).toContain("attribute_customer_referral");
-    expect(vrrSrc).toMatch(/LifeSakhi Rewards/i);
+    const engSrc = fs.readFileSync(path.resolve(process.cwd(), "src/components/customer/EngagementModules.tsx"), "utf-8");
+    expect(bookingSrc).toContain("validate_and_preview_voucher");
+    expect(bookingSrc).toContain("_engagement");
+    expect(engSrc).toContain("submit_customer_feedback");
+    expect(engSrc).not.toMatch(/SERVICE_ROLE/i);
   });
 });

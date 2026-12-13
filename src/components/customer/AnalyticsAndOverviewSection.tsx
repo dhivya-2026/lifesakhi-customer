@@ -31,14 +31,13 @@ export type CustomerTabId =
   | "family"
   | "coordination"
   | "documents"
-  | "notifications"
-  | "profile"
-  | "support"
   | "vouchers"
   | "rewards"
   | "referrals"
   | "feedback"
-  | "complaints";
+  | "notifications"
+  | "profile"
+  | "support";
 
 type ActivityFilter = "all" | "bookings" | "services" | "payments" | "support";
 
@@ -51,9 +50,11 @@ export function AnalyticsAndOverviewSection({
   payments,
   tickets,
   recentHistory,
-  rewardBalanceInr = 0,
-  activeVouchersCount = 0,
+  vouchersCount = 0,
+  rewardBalance = 0,
   pendingFeedbackCount = 0,
+  referralCode = "",
+  referralsCount = 0,
   onNavigateTab,
   onOpenBookingsFilter,
   onOpenCoordination,
@@ -67,9 +68,11 @@ export function AnalyticsAndOverviewSection({
   payments: any[];
   tickets: any[];
   recentHistory: any[];
-  rewardBalanceInr?: number;
-  activeVouchersCount?: number;
+  vouchersCount?: number;
+  rewardBalance?: number;
   pendingFeedbackCount?: number;
+  referralCode?: string;
+  referralsCount?: number;
   onNavigateTab: (tab: CustomerTabId) => void;
   onOpenBookingsFilter?: (filter: BookingFilterKey) => void;
   onOpenCoordination?: (bookingId: string) => void;
@@ -777,43 +780,46 @@ export function AnalyticsAndOverviewSection({
         </div>
       </section>
 
-      {/* Engagement Summary: Rewards, Vouchers & Pending Feedback */}
-      <section className="grid sm:grid-cols-3 gap-4">
-        <button
-          type="button"
-          onClick={() => onNavigateTab("rewards")}
-          className="card-soft p-4 text-left hover:border-[#344C42] transition flex items-center justify-between gap-3"
-        >
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-[#B9583F]">LifeSakhi Rewards</p>
-            <p className="font-display text-xl font-bold text-[#302B2B] mt-0.5">₹{Math.round(rewardBalanceInr).toLocaleString("en-IN")}</p>
-            <p className="text-[11px] text-[#5C5552]">Available credit balance</p>
-          </div>
-          <ArrowRight className="size-4 text-[#344C42]" />
-        </button>
+      {/* 7.5 Engagement & Care Quality Strip (Offers, Rewards, Feedback, Referrals) */}
+      <section className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <button
           type="button"
           onClick={() => onNavigateTab("vouchers")}
-          className="card-soft p-4 text-left hover:border-[#344C42] transition flex items-center justify-between gap-3"
+          className="card-soft p-4 text-left hover:border-[#344C42] transition"
         >
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-[#344C42]">Exclusive Offers</p>
-            <p className="font-display text-xl font-bold text-[#302B2B] mt-0.5">{activeVouchersCount} Active</p>
-            <p className="text-[11px] text-[#5C5552]">View eligible campaign vouchers</p>
-          </div>
-          <ArrowRight className="size-4 text-[#344C42]" />
+          <span className="text-[10px] font-bold uppercase tracking-wider text-[#742F43]">Available Offers</span>
+          <p className="font-display text-xl font-bold text-[#302B2B] mt-1">{vouchersCount} Active</p>
+          <p className="text-[11px] text-[#5C5552] mt-0.5">Browse vouchers &amp; care savings &rarr;</p>
         </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigateTab("rewards")}
+          className="card-soft p-4 text-left hover:border-[#344C42] transition"
+        >
+          <span className="text-[10px] font-bold uppercase tracking-wider text-[#344C42]">My Rewards Balance</span>
+          <p className="font-display text-xl font-bold text-[#344C42] mt-1">₹{rewardBalance.toLocaleString("en-IN")}</p>
+          <p className="text-[11px] text-[#5C5552] mt-0.5">View loyalty ledger &amp; expiry &rarr;</p>
+        </button>
+
         <button
           type="button"
           onClick={() => onNavigateTab("feedback")}
-          className="card-soft p-4 text-left hover:border-[#344C42] transition flex items-center justify-between gap-3"
+          className="card-soft p-4 text-left hover:border-[#B9583F] transition"
         >
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-[#742F43]">Pending Feedback</p>
-            <p className="font-display text-xl font-bold text-[#302B2B] mt-0.5">{pendingFeedbackCount}</p>
-            <p className="text-[11px] text-[#5C5552]">Share ratings for care sessions</p>
-          </div>
-          <ArrowRight className="size-4 text-[#344C42]" />
+          <span className="text-[10px] font-bold uppercase tracking-wider text-[#B9583F]">Pending Feedback</span>
+          <p className="font-display text-xl font-bold text-[#302B2B] mt-1">{pendingFeedbackCount} Awaiting</p>
+          <p className="text-[11px] text-[#5C5552] mt-0.5">Rate your Saha &amp; experience &rarr;</p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigateTab("referrals")}
+          className="card-soft p-4 text-left hover:border-[#344C42] transition"
+        >
+          <span className="text-[10px] font-bold uppercase tracking-wider text-[#344C42]">Refer &amp; Earn</span>
+          <p className="font-mono text-sm font-bold text-[#302B2B] mt-1 truncate">{referralCode || "SAKHI CODE"}</p>
+          <p className="text-[11px] text-[#5C5552] mt-0.5">{referralsCount} referral(s) tracked &rarr;</p>
         </button>
       </section>
 

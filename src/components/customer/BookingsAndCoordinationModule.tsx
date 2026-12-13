@@ -73,6 +73,7 @@ export function BookingsModule({
   onOpenCoordination,
   onOpenDocuments,
   onOpenSupportForBooking,
+  onOpenFeedbackForBooking,
 }: {
   bookings: any[];
   family: any[];
@@ -83,6 +84,7 @@ export function BookingsModule({
   onOpenCoordination: (bookingId: string) => void;
   onOpenDocuments: (bookingId: string) => void;
   onOpenSupportForBooking: (bookingId: string) => void;
+  onOpenFeedbackForBooking?: (booking: any) => void;
 }) {
   const [filter, setFilter] = useState<BookingFilterKey>(initialFilter);
   const [detailBooking, setDetailBooking] = useState<any | null>(null);
@@ -310,6 +312,15 @@ export function BookingsModule({
                             <RefreshCw className="size-3" /> Rebook
                           </Link>
                         )}
+                        {onOpenFeedbackForBooking && !["cancelled", "rejected"].includes(b.booking_status) && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenFeedbackForBooking(b)}
+                            className="rounded-full border border-amber-300 bg-amber-50 px-3 py-1.5 font-semibold text-amber-800 hover:bg-amber-100 inline-flex items-center gap-1"
+                          >
+                            <Star className="size-3.5 fill-amber-400 text-amber-500" /> Give Feedback
+                          </button>
+                        )}
                         {canCancel && (
                           <button
                             type="button"
@@ -397,17 +408,32 @@ export function BookingsModule({
             )}
 
             <div className="flex flex-wrap justify-between gap-2 pt-3 border-t border-[#EDE0D4]">
-              <button
-                type="button"
-                onClick={() => {
-                  const id = detailBooking.booking_id;
-                  setDetailBooking(null);
-                  onOpenSupportForBooking(id);
-                }}
-                className="rounded-full border border-[#DCCEC0] px-4 py-2 text-xs font-semibold text-[#302B2B]"
-              >
-                Need Help With This Booking
-              </button>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const id = detailBooking.booking_id;
+                    setDetailBooking(null);
+                    onOpenSupportForBooking(id);
+                  }}
+                  className="rounded-full border border-[#DCCEC0] px-4 py-2 text-xs font-semibold text-[#302B2B]"
+                >
+                  Need Help With This Booking
+                </button>
+                {onOpenFeedbackForBooking && !["draft", "cancelled", "rejected"].includes(detailBooking.booking_status) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const target = detailBooking;
+                      setDetailBooking(null);
+                      onOpenFeedbackForBooking(target);
+                    }}
+                    className="rounded-full bg-[#B9583F] text-white px-4 py-2 text-xs font-semibold inline-flex items-center gap-1"
+                  >
+                    <Star className="size-3.5" /> Give Feedback
+                  </button>
+                )}
+              </div>
               <button
                 type="button"
                 onClick={() => {
