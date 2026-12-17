@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { Link, Navigate } from "react-router-dom";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
 import {
   Bell,
   CalendarCheck,
   ChevronDown,
   Compass,
   ExternalLink,
+  FileCheck2,
   FileText,
   Gift,
   Home,
@@ -32,6 +33,7 @@ import {
 import { useAuth } from "../context/AuthContext";
 import { supabase, APP_CONFIG } from "../lib/supabase";
 import { type SupportedLanguage } from "../lib/i18n";
+import { computeKycCompletion } from "../lib/kycValidation";
 import { ChangePasswordModal } from "../components/ChangePasswordModal";
 import { DashboardSkeleton } from "../components/customer/StatusBadge";
 import {
@@ -63,7 +65,18 @@ const LANG_STORAGE_KEY = "lifesakhi_customer_lang_v1";
 
 export function DashboardPage() {
   const { user, loading, signOut } = useAuth();
-  const [tab, setTab] = useState<CustomerTabId>("overview");
+  const [searchParams] = useSearchParams();
+  const urlTab = searchParams.get("tab");
+  const [tab, setTab] = useState<CustomerTabId>(() => {
+    if (urlTab === "kyc") return "kyc";
+    if (urlTab === "profile" || urlTab === "bookings" || urlTab === "family" || urlTab === "notifications") {
+      return urlTab;
+    }
+    return "overview";
+  });
+  useEffect(() => {
+    if (urlTab === "kyc") setTab("kyc");
+  }, [urlTab]);
   const [bookingsFilter, setBookingsFilter] = useState<BookingFilterKey>("all");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -93,6 +106,21 @@ export function DashboardPage() {
   const [customerFeedback, setCustomerFeedback] = useState<any[]>([]);
   const [feedbackRequests, setFeedbackRequests] = useState<any[]>([]);
   const [quickFeedbackBooking, setQuickFeedbackBooking] = useState<any | null>(null);
+  const [kycState, setKycState] = useState<{
+    kycProfile: any | null;
+    documents: any[];
+    consents: any[];
+    history: any[];
+    documentTypes: any[];
+    policy: any | null;
+  }>({
+    kycProfile: null,
+    documents: [],
+    consents: [],
+    history: [],
+    documentTypes: [],
+    policy: null,
+  });
   const [notifPrefs, setNotifPrefs] = useState({
     in_app_enabled: true,
     email_enabled: true,
@@ -241,6 +269,26 @@ export function DashboardPage() {
         }
       }
 
+      // Load Customer KYC workspace safely (non-blocking if Migration 012 is pending rollout)
+      try {
+        const [{ data: kycPayload }, { data: docTypesData }] = await Promise.all([
+          supabase.rpc("ensure_customer_kyc_profile"),
+          supabase.from("kyc_document_types").select("*").eq("is_active", true).order("display_order"),
+        ]);
+        if (kycPayload) {
+          setKycState({
+            kycProfile: kycPayload.kyc_profile || null,
+            documents: Array.isArray(kycPayload.documents) ? kycPayload.documents : [],
+            consents: Array.isArray(kycPayload.consents) ? kycPayload.consents : [],
+            history: Array.isArray(kycPayload.history) ? kycPayload.history : [],
+            documentTypes: Array.isArray(docTypesData) ? docTypesData : [],
+            policy: kycPayload.policy || null,
+          });
+        }
+      } catch {
+        // fallback gracefully if KYC RPC not yet rolled out
+      }
+
       if (safeBookings.length > 0) {
         const ids = safeBookings.slice(0, 12).map((b: any) => b.booking_id);
         const { data: hist } = await supabase
@@ -320,6 +368,7 @@ export function DashboardPage() {
       items: [
         { id: "notifications", label: "Notifications", icon: Bell, badge: unreadCount },
         { id: "profile", label: "Profile & Address", icon: UserCircle2 },
+        { id: "kyc", label: "Identity Verification", icon: FileCheck2 },
         { id: "support", label: "Help & Support", icon: LifeBuoy, badge: tickets.length },
       ],
     },
@@ -468,6 +517,13 @@ export function DashboardPage() {
                     className="w-full px-4 py-2.5 text-left hover:bg-[#F6EDE5] flex items-center gap-2.5"
                   >
                     <UserCircle2 className="size-4 text-[#344C42]" /> Profile Settings
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => selectTab("kyc")}
+                    className="w-full px-4 py-2.5 text-left hover:bg-[#F6EDE5] flex items-center gap-2.5"
+                  >
+                    <FileCheck2 className="size-4 text-[#344C42]" /> Identity Verification (KYC)
                   </button>
                   <button
                     type="button"
@@ -662,6 +718,25 @@ export function DashboardPage() {
                   pendingFeedbackCount={feedbackRequests.filter((r) => r.status === "pending").length}
                   referralCode={rewardWallet?.referral_code || ""}
                   referralsCount={customerReferrals.length}
+                  kycSummary={(() => {
+                    const comp = computeKycCompletion({
+                      status: kycState.kycProfile?.verification_status || customerRow?.kyc_status || "NOT_STARTED",
+                      personal: kycState.kycProfile?.personal_snapshot || {
+                        full_name: profileForm.full_name,
+                        phone: profileForm.phone,
+                        city: profileForm.city,
+                        address_line: profileForm.address,
+                      },
+                      documents: kycState.documents,
+                      consents: kycState.consents,
+                    });
+                    return {
+                      status: String(kycState.kycProfile?.verification_status || customerRow?.kyc_status || "NOT_STARTED"),
+                      percentage: comp.percentage,
+                      pendingAction: comp.pendingAction,
+                      verifiedAt: kycState.kycProfile?.verified_at || null,
+                    };
+                  })()}
                   onNavigateTab={selectTab}
                   onOpenBookingsFilter={(nextFilter) => {
                     setBookingsFilter(nextFilter);
@@ -754,7 +829,7 @@ export function DashboardPage() {
                 />
               )}
 
-              {tab === "profile" && (
+              {(tab === "profile" || tab === "kyc") && (
                 <ProfileAndAddressModule
                   userId={user.id}
                   userEmail={user.email || ""}
@@ -764,6 +839,8 @@ export function DashboardPage() {
                   profileForm={profileForm}
                   notifPrefs={notifPrefs}
                   language={language}
+                  initialSection={tab === "kyc" ? "kyc" : "personal"}
+                  kycState={kycState}
                   onChangeLanguage={updateLanguage}
                   onOpenPasswordModal={() => setPwModalOpen(true)}
                   onSignOut={signOut}

@@ -137,6 +137,19 @@ export function BookingPage() {
   const [promoBusy, setPromoBusy] = useState(false);
   const [promoError, setPromoError] = useState<string | null>(null);
 
+  // Customer KYC Gate & Beneficiary Authority state
+  const [kycGate, setKycGate] = useState<{
+    allowed: boolean;
+    enforcement_mode: string;
+    required_level: string;
+    customer_kyc_status: string;
+    verification_level: string;
+    waived?: boolean;
+    reason_message?: string;
+    kyc_url?: string;
+  } | null>(null);
+  const [beneficiaryAuthorityConfirmed, setBeneficiaryAuthorityConfirmed] = useState(true);
+
   // Persist draft cleanly across refreshes and logins
   useEffect(() => {
     if (bookingRef) return;
@@ -303,6 +316,25 @@ export function BookingPage() {
   const isTravel = selectedService.category === "travel-mobility";
   const isEnquiryOnly = selectedService.operational_status !== "operational";
 
+  useEffect(() => {
+    if (!supabase || !user) return;
+    let active = true;
+    (async () => {
+      try {
+        const { data } = await supabase.rpc("check_customer_booking_kyc_gate", {
+          p_service_id: selectedService.db_service_id,
+          p_patient_member_id: selectedMemberId || null,
+        });
+        if (active && data) setKycGate(data);
+      } catch {
+        // graceful fallback when Migration 012 is pending rollout
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [user, selectedService.db_service_id, selectedMemberId]);
+
   const unitRate = Number(selectedService.starting_price_inr || 0);
   const subtotal = unitRate * Math.max(1, durationDays);
   const voucherDiscount = Number(promoPreview?.valid ? promoPreview.voucher_discount || 0 : 0);
@@ -406,6 +438,9 @@ export function BookingPage() {
     if (currentStep === 2 && !beneficiaryName.trim()) {
       return "Please select or enter the beneficiary's name.";
     }
+    if (currentStep === 2 && selectedMemberId && !beneficiaryAuthorityConfirmed) {
+      return "Please confirm booking authority to coordinate care for the selected family beneficiary.";
+    }
     if (currentStep === 3) {
       if (isTravel && (!pickupLocation.trim() || !dropLocation.trim())) {
         return "Please enter both pickup point and drop destination.";
@@ -497,6 +532,9 @@ export function BookingPage() {
     setError(null);
     if (!supabase) return setError("Booking service unavailable.");
     if (isEnquiryOnly) return setError("Technology assessments are handled via consultation requests.");
+    if (kycGate && kycGate.allowed === false) {
+      return setError("Complete your identity verification to proceed with this booking.");
+    }
     if (!acceptedTerms) return setError("Please confirm terms & consent before final submission.");
 
     for (let s = 1; s <= 3; s++) {
@@ -537,6 +575,10 @@ export function BookingPage() {
                 reward_redeem_inr: promoPreview.reward_discount || 0,
               }
             : undefined,
+          _kyc: {
+            beneficiary_authority_confirmed: beneficiaryAuthorityConfirmed,
+            authorisation_type: selectedMemberId ? "family_care_authorisation" : "self_booking",
+          },
         },
       });
 
@@ -1096,6 +1138,27 @@ export function BookingPage() {
                   className="mt-1 w-full rounded-xl border border-[#DCCEC0] p-3 text-sm bg-white"
                 />
               </div>
+
+              <div className="rounded-2xl border border-[#344C42]/20 bg-[#E4ECE7]/55 p-4 space-y-2 text-xs">
+                <p className="font-semibold text-[#344C42] flex items-center gap-1.5">
+                  <ShieldCheck className="size-4" /> Customer &amp; Beneficiary Distinction
+                </p>
+                <p className="text-[#5C5552]">
+                  As the registered customer, your identity verification covers account &amp; booking accountability. When arranging care for a family member or dependent, confirm booking authority below:
+                </p>
+                <label className="flex items-start gap-2 cursor-pointer text-[#302B2B] pt-1">
+                  <input
+                    type="checkbox"
+                    checked={beneficiaryAuthorityConfirmed}
+                    onChange={(e) => setBeneficiaryAuthorityConfirmed(e.target.checked)}
+                    className="mt-0.5"
+                  />
+                  <span>
+                    I confirm I am booking for myself or hold clear family/guardian authorisation from{" "}
+                    <strong>{beneficiaryName || "the care beneficiary"}</strong> to arrange LifeSakhi assistance.
+                  </span>
+                </label>
+              </div>
             </div>
           )}
 
@@ -1389,6 +1452,44 @@ export function BookingPage() {
                 </div>
               </div>
 
+              {/* Customer KYC Readiness Banner */}
+              {kycGate && (
+                <div
+                  className={`rounded-2xl border p-4 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                    !kycGate.allowed
+                      ? "border-red-300 bg-red-50 text-red-900"
+                      : kycGate.customer_kyc_status === "VERIFIED"
+                        ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+                        : "border-amber-200 bg-amber-50 text-amber-950"
+                  }`}
+                >
+                  <div className="space-y-1">
+                    <p className="font-bold flex items-center gap-1.5">
+                      <ShieldCheck className="size-4 shrink-0" />
+                      {!kycGate.allowed
+                        ? "Complete your identity verification to proceed with this booking."
+                        : kycGate.customer_kyc_status === "VERIFIED"
+                          ? "Verified Customer Identity Reused"
+                          : `KYC Status: ${kycGate.customer_kyc_status.replace(/_/g, " ")}`}
+                    </p>
+                    <p className="leading-relaxed">
+                      {kycGate.customer_kyc_status === "VERIFIED"
+                        ? `Your verified profile (level: ${kycGate.verification_level}) is already on file and will be reused automatically.`
+                        : kycGate.reason_message ||
+                          "Complete identity verification in My Profile for streamlined care allocation."}
+                    </p>
+                  </div>
+                  {kycGate.customer_kyc_status !== "VERIFIED" && (
+                    <Link
+                      to={kycGate.kyc_url || "/dashboard?tab=kyc"}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-[#344C42] text-white px-4 py-2 font-semibold shrink-0"
+                    >
+                      Complete KYC Now <ArrowRight className="size-3.5" />
+                    </Link>
+                  )}
+                </div>
+              )}
+
               <label className="flex items-start gap-2.5 text-xs text-[#5C5552] cursor-pointer">
                 <input
                   type="checkbox"
@@ -1437,7 +1538,7 @@ export function BookingPage() {
             ) : (
               <button
                 type="button"
-                disabled={submitting || isEnquiryOnly}
+                disabled={submitting || isEnquiryOnly || (kycGate !== null && kycGate.allowed === false)}
                 onClick={handleSubmit}
                 className="inline-flex items-center gap-2 rounded-full bg-[#B9583F] hover:bg-[#a14933] disabled:opacity-50 text-white px-6 py-2.5 text-xs font-semibold"
               >

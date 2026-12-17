@@ -10,6 +10,7 @@ import {
   Clock,
   Compass,
   CreditCard,
+  FileCheck2,
   LifeBuoy,
   MapPin,
   PlusCircle,
@@ -22,6 +23,7 @@ import {
 import { EmptyState, StatusBadge } from "./StatusBadge";
 import { MASTER_SERVICE_CATALOGUE } from "../../lib/catalogue";
 import { getUiCopy, type SupportedLanguage } from "../../lib/i18n";
+import { getKycBadgeStyle } from "../../lib/kycValidation";
 import type { BookingFilterKey } from "./BookingsAndCoordinationModule";
 
 export type CustomerTabId =
@@ -37,6 +39,7 @@ export type CustomerTabId =
   | "feedback"
   | "notifications"
   | "profile"
+  | "kyc"
   | "support";
 
 type ActivityFilter = "all" | "bookings" | "services" | "payments" | "support";
@@ -55,6 +58,7 @@ export function AnalyticsAndOverviewSection({
   pendingFeedbackCount = 0,
   referralCode = "",
   referralsCount = 0,
+  kycSummary,
   onNavigateTab,
   onOpenBookingsFilter,
   onOpenCoordination,
@@ -73,6 +77,12 @@ export function AnalyticsAndOverviewSection({
   pendingFeedbackCount?: number;
   referralCode?: string;
   referralsCount?: number;
+  kycSummary?: {
+    status: string;
+    percentage: number;
+    pendingAction: string;
+    verifiedAt?: string | null;
+  };
   onNavigateTab: (tab: CustomerTabId) => void;
   onOpenBookingsFilter?: (filter: BookingFilterKey) => void;
   onOpenCoordination?: (bookingId: string) => void;
@@ -406,6 +416,56 @@ export function AnalyticsAndOverviewSection({
           </div>
         </button>
       </section>
+
+      {/* 3B. My Verification (KYC Completion Widget) */}
+      {kycSummary && (
+        <section
+          aria-label="My Verification"
+          className="card-soft p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-[#344C42]/20 bg-[#FFFDFB]"
+        >
+          <div className="space-y-1.5 flex-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <FileCheck2 className="size-4 text-[#344C42]" />
+              <span className="text-xs font-bold uppercase tracking-wider text-[#344C42]">
+                My Verification (KYC)
+              </span>
+              <span
+                className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
+                  getKycBadgeStyle(kycSummary.status).classes
+                }`}
+              >
+                {getKycBadgeStyle(kycSummary.status).label}
+              </span>
+              <span className="text-[11px] font-semibold text-[#5C5552]">
+                · {kycSummary.percentage}% Ready
+              </span>
+            </div>
+            <p className="text-xs text-[#5C5552]">{kycSummary.pendingAction}</p>
+            {kycSummary.verifiedAt && (
+              <p className="text-[11px] text-emerald-800 font-medium">
+                Last Verified: {new Date(kycSummary.verifiedAt).toLocaleDateString("en-IN")}
+              </p>
+            )}
+          </div>
+          <div className="flex items-center gap-3 shrink-0">
+            <div className="w-24 hidden sm:block">
+              <div className="h-2 rounded-full bg-[#EDE0D4] overflow-hidden">
+                <div
+                  className="h-full bg-[#344C42]"
+                  style={{ width: `${kycSummary.percentage}%` }}
+                />
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigateTab("kyc")}
+              className="rounded-full bg-[#344C42] hover:bg-[#273932] text-white px-4 py-2 text-xs font-semibold"
+            >
+              {kycSummary.status === "VERIFIED" ? "View Details" : "Complete Verification"}
+            </button>
+          </div>
+        </section>
+      )}
 
       {/* 4. Upcoming Care + Filtered Recent Activity */}
       <div className="grid lg:grid-cols-12 gap-6">

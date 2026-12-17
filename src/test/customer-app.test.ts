@@ -8,6 +8,12 @@ import {
 import { matchesBookingFilter } from "../components/customer/BookingsAndCoordinationModule";
 import { getUiCopy, LANGUAGE_OPTIONS } from "../lib/i18n";
 import { getStatusLabel } from "../components/customer/StatusBadge";
+import {
+  computeKycCompletion,
+  detectBinaryFileMime,
+  getCustomerKycMessage,
+  validateKycUploadFile,
+} from "../lib/kycValidation";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -130,5 +136,46 @@ describe("lifesakhi-customer — Feedback Privacy & Voucher Checkout Safety", ()
     expect(bookingSrc).toContain("_engagement");
     expect(engSrc).toContain("submit_customer_feedback");
     expect(engSrc).not.toMatch(/SERVICE_ROLE/i);
+    expect(bookingSrc).toContain("check_customer_booking_kyc_gate");
+  });
+});
+
+describe("lifesakhi-customer — Customer KYC Validation, Completion & Lifecycle", () => {
+  it("validates magic signatures for PDF/JPEG/PNG and rejects spoofed or empty files", async () => {
+    expect(detectBinaryFileMime(new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34]))).toBe("application/pdf");
+    expect(detectBinaryFileMime(new Uint8Array([0x4d, 0x5a, 0x90, 0x00, 0x03, 0x00, 0x00, 0x00]))).toBeNull();
+
+    const badFile = new File([new Uint8Array([0x3c, 0x68, 0x74, 0x6d, 0x6c, 0x3e, 0x3c, 0x2f])], "fake.pdf", {
+      type: "application/pdf",
+    });
+    const badRes = await validateKycUploadFile(badFile);
+    expect(badRes.ok).toBe(false);
+
+    const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00]);
+    const validPng = new File([pngBytes], "pan_front.png", { type: "image/png" });
+    const okRes = await validateKycUploadFile(validPng);
+    expect(okRes.ok).toBe(true);
+  });
+
+  it("computes real completion percentage and clear lifecycle status copy", () => {
+    const empty = computeKycCompletion({ status: "NOT_STARTED", personal: {}, documents: [], consents: [] });
+    expect(empty.percentage).toBe(0);
+    expect(getCustomerKycMessage("NOT_STARTED")).toContain("has not been started");
+
+    const partial = computeKycCompletion({
+      status: "IN_PROGRESS",
+      personal: {
+        full_name: "Priya Sharma",
+        phone: "+91 98450 11111",
+        city: "Bengaluru",
+        address_line: "Indiranagar",
+        pincode: "560038",
+      },
+      documents: [{ document_category: "identity", scan_status: "clean", document_status: "draft", use_for_address_too: true }],
+      consents: [{ consent_given: true, withdrawn_at: null }],
+    });
+    expect(partial.percentage).toBe(100);
+    expect(getCustomerKycMessage("UNDER_REVIEW")).toContain("reviewing your documents");
+    expect(getCustomerKycMessage("VERIFIED")).toContain("approved");
   });
 });

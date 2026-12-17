@@ -343,6 +343,7 @@ const NOTIF_CATEGORIES = [
   { id: "feedback_updates", label: "Feedback" },
   { id: "vouchers_offers", label: "Offers & Vouchers" },
   { id: "rewards_referrals", label: "Rewards & Referrals" },
+  { id: "kyc_updates", label: "Identity & KYC" },
 ] as const;
 
 export function NotificationCentreModule({
@@ -479,7 +480,7 @@ export function NotificationCentreModule({
                   )}
                   <button
                     type="button"
-                    onClick={() => onNavigateTab("bookings")}
+                    onClick={() => onNavigateTab(n.category === "kyc_updates" ? "kyc" : "bookings")}
                     className="rounded-full border border-[#DCCEC0] px-3 py-1 font-medium text-[#302B2B]"
                   >
                     Open

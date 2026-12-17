@@ -44,6 +44,8 @@ export function FamilyCircleModule({
     mobility_level: "independent",
     care_notes: "",
     medical_notes: "",
+    booking_authority_confirmed: true,
+    authorisation_type: "family_care_authorisation",
   });
   const [saving, setSaving] = useState(false);
 
@@ -63,6 +65,8 @@ export function FamilyCircleModule({
       mobility_level: m.mobility_level || "independent",
       care_notes: m.care_notes || "",
       medical_notes: m.medical_notes || "",
+      booking_authority_confirmed: m.booking_authority_confirmed !== false,
+      authorisation_type: m.authorisation_type || "family_care_authorisation",
     });
   }
 
@@ -80,6 +84,8 @@ export function FamilyCircleModule({
       mobility_level: "independent",
       care_notes: "",
       medical_notes: "",
+      booking_authority_confirmed: true,
+      authorisation_type: "family_care_authorisation",
     });
   }
 
@@ -101,6 +107,9 @@ export function FamilyCircleModule({
         emergency_contact: form.emergency_contact || null,
         care_notes: form.care_notes || null,
         medical_notes: form.medical_notes || null,
+        booking_authority_confirmed: Boolean(form.booking_authority_confirmed),
+        authorisation_type: form.authorisation_type || "family_care_authorisation",
+        authorisation_consent_at: form.booking_authority_confirmed ? new Date().toISOString() : null,
       };
 
       const corePayload = {
@@ -289,8 +298,22 @@ export function FamilyCircleModule({
 
           <div className="flex items-start gap-1.5 text-[11px] text-[#5C5552]">
             <ShieldCheck className="size-3.5 text-[#344C42] shrink-0 mt-0.5" />
-            <span>Sensitive health notes are encrypted in transit and protected by customer-only Row Level Security.</span>
+            <span>
+              <strong>Customer vs Beneficiary Separation:</strong> Your own KYC verifies you as the account holder. Separate care authorisation is recorded below for each beneficiary.
+            </span>
           </div>
+
+          <label className="flex items-start gap-2 rounded-xl border border-[#E2D5C8] bg-[#F6EDE5]/60 p-3 text-[11px] text-[#302B2B] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={form.booking_authority_confirmed}
+              onChange={(e) => setForm({ ...form, booking_authority_confirmed: e.target.checked })}
+              className="mt-0.5"
+            />
+            <span>
+              I confirm that I am authorised by this family member / legal guardian to arrange care and share relevant comfort instructions.
+            </span>
+          </label>
 
           <button
             type="submit"
@@ -325,6 +348,11 @@ export function FamilyCircleModule({
                         <span className="rounded-full bg-[#E4ECE7] text-[#344C42] px-2.5 py-0.5 text-[10px] font-bold">
                           {m.relationship}
                         </span>
+                        {m.booking_authority_confirmed && (
+                          <span className="rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-0.5 text-[10px] font-semibold">
+                            Booking Authorised
+                          </span>
+                        )}
                         {displayAge !== null && (
                           <span className="text-[#5C5552]">{displayAge} yrs</span>
                         )}

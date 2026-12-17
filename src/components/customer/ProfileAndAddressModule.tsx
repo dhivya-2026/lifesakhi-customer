@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   CheckCircle2,
   Edit3,
+  FileCheck2,
   Globe,
   KeyRound,
   LogOut,
@@ -13,6 +14,8 @@ import {
 } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { LANGUAGE_OPTIONS, type SupportedLanguage } from "../../lib/i18n";
+import { getKycBadgeStyle } from "../../lib/kycValidation";
+import { CustomerKycModule } from "./CustomerKycModule";
 import { ConfirmDialog } from "./StatusBadge";
 
 export interface SavedAddress {
@@ -34,6 +37,8 @@ export function ProfileAndAddressModule({
   profileForm,
   notifPrefs,
   language,
+  initialSection = "personal",
+  kycState,
   onChangeLanguage,
   onOpenPasswordModal,
   onSignOut,
@@ -48,12 +53,27 @@ export function ProfileAndAddressModule({
   profileForm: { full_name: string; phone: string; city: string; address: string };
   notifPrefs: { in_app_enabled: boolean; email_enabled: boolean; whatsapp_enabled: boolean };
   language: SupportedLanguage;
+  initialSection?: "personal" | "kyc";
+  kycState?: {
+    kycProfile: any | null;
+    documents: any[];
+    consents: any[];
+    history: any[];
+    documentTypes: any[];
+    policy: any | null;
+  };
   onChangeLanguage: (lang: SupportedLanguage) => void;
   onOpenPasswordModal: () => void;
   onSignOut: () => Promise<void>;
   onRefresh: () => Promise<void>;
   onFeedbackMsg: (msg: string) => void;
 }) {
+  const [section, setSection] = useState<"personal" | "kyc">(initialSection);
+  useEffect(() => {
+    setSection(initialSection);
+  }, [initialSection]);
+
+  const kycBadge = getKycBadgeStyle(kycState?.kycProfile?.verification_status || customerRow?.kyc_status);
   const [form, setForm] = useState({
     full_name: profileForm.full_name,
     phone: profileForm.phone,
@@ -242,18 +262,58 @@ export function ProfileAndAddressModule({
 
   return (
     <div className="space-y-6">
-      <div>
-        <span className="text-[11px] font-bold uppercase tracking-widest text-[#742F43]">
-          Account &amp; Security
-        </span>
-        <h2 className="mt-1 font-display text-2xl font-semibold text-[#302B2B]">
-          Profile, Saved Addresses &amp; Privacy
-        </h2>
-        <p className="mt-1 text-xs text-[#5C5552]">
-          Manage contact details, family care locations, communication preferences, and password security.
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <span className="text-[11px] font-bold uppercase tracking-widest text-[#742F43]">
+            Account &amp; Security
+          </span>
+          <h2 className="mt-1 font-display text-2xl font-semibold text-[#302B2B]">
+            My Profile, Verification &amp; Privacy
+          </h2>
+          <p className="mt-1 text-xs text-[#5C5552]">
+            Manage personal details, identity verification (KYC), family care locations, and password security.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setSection("personal")}
+            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold border transition ${
+              section === "personal"
+                ? "bg-[#344C42] text-white border-[#344C42]"
+                : "bg-white text-[#302B2B] border-[#DCCEC0]"
+            }`}
+          >
+            <UserCircle2 className="size-3.5" /> Personal &amp; Addresses
+          </button>
+          <button
+            type="button"
+            onClick={() => setSection("kyc")}
+            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold border transition ${
+              section === "kyc"
+                ? "bg-[#344C42] text-white border-[#344C42]"
+                : "bg-white text-[#302B2B] border-[#DCCEC0]"
+            }`}
+          >
+            <FileCheck2 className="size-3.5" /> Identity Verification
+            <span className={`px-2 py-0.5 rounded-full text-[10px] border ${kycBadge.classes}`}>
+              {kycBadge.label}
+            </span>
+          </button>
+        </div>
       </div>
 
+      {section === "kyc" && kycState ? (
+        <CustomerKycModule
+          userId={userId}
+          userEmail={userEmail}
+          customerRow={customerRow}
+          kycState={kycState}
+          onRefresh={onRefresh}
+          onFeedbackMsg={onFeedbackMsg}
+        />
+      ) : (
       <div className="grid lg:grid-cols-12 gap-6">
         {/* Left: Personal Info & Saved Addresses */}
         <div className="lg:col-span-7 space-y-6">
@@ -558,6 +618,7 @@ export function ProfileAndAddressModule({
           </section>
         </div>
       </div>
+      )}
 
       <ConfirmDialog
         open={Boolean(confirmRemoveId)}
